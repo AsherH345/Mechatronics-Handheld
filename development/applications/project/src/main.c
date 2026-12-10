@@ -6,9 +6,9 @@
 #include <avr/sleep.h>
 #include <avr/interrupt.h>
 
-#define LCD_RST_PIN 18   /* Arduino pin numbering: PB0 */
-#define LCD_DC_PIN  17   /* Arduino pin numbering: PB1 */
-#define LCD_CS_PIN  16   /* Arduino pin numbering: PB2 */
+#define LCD_RST_PIN 25   // Arduino pin numbering -> PC2
+#define LCD_DC_PIN  24   // Arduino pin numbering -> PC1
+#define LCD_CS_PIN  23   // Arduino pin numbering -> PC0
 
 #define BOARD_HEIGHT    LCD_HEIGHT
 #define BOARD_WIDTH             160
@@ -60,6 +60,7 @@ enum mcu_state{
 };
 
 // MCU Context
+
 enum mcu_state current_mcu_state = STATE_INIT_MAIN_SCR;
 static inline void set_mcu_state(enum mcu_state state){ current_mcu_state = state; }
 uint8_t event_mask;
@@ -74,9 +75,8 @@ enum game_state{
     GAME_OVER
 };
 
-
-
 // TETRIS Context
+
 enum game_state current_game_state;
 static inline void set_game_state(enum game_state state){ current_game_state = state; }
 enum block_type board_buffer[10][15];
@@ -452,7 +452,7 @@ static void handle_running_state(void){
 }
 
 static void handle_paused_state(void){
-// TODO: FILL OUT
+    // TODO: FILL OUT
 }
 
 static void handle_pending_next_piece_state(void){
@@ -481,7 +481,7 @@ static void handle_shifting_row_state(void){
 }
 
 static void handle_game_over_state(void){
-// TODO: FILL OUT
+    // TODO: FILL OUT
     set_mcu_state(STATE_INIT_MAIN_SCR);
 }
 
@@ -512,14 +512,12 @@ static void tetris_main(void){
 
 }
 
-
-
 static void handle_power_on_state(void){
-    
+    // TODO: FILL OUT 
 }
 
 static void handle_in_menu_state(void){
-    
+    // TODO: FILL OUT 
 }
 
 static void start_ticks(void){
