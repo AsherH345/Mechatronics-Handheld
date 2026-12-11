@@ -24,17 +24,12 @@
 #define BOARD_RIGHT             (BOARD_GRID_WIDTH - 1)
 #define NEXT_PIECE_OFFSET_X     250
 #define NEXT_PIECE_OFFSET_Y     60
-#define GRID_TO_ABS_X(x) (BOARD_START_OFFSET_X + TILE_SIZE * x)
-#define GRID_TO_ABS_Y(y) (BOARD_START_OFFSET_Y + TILE_SIZE * y)
+#define GRID_TO_ABS_X(x) (BOARD_START_OFFSET_X + TILE_SIZE * (x))
+#define GRID_TO_ABS_Y(y) (BOARD_START_OFFSET_Y + TILE_SIZE * (y))
 #define BOARD_BG    RGB8_WHITE
-
-#define CLEAR_EVENTS()  event_mask = 0
-#define SET_EVENT(event) event_mask |= (1 << event)
-#define IS_EVENT(event) (event_mask & (1 << event))
 
 #define BUTTON_PIN_MASK         PIND
 #define BUTTON_PORT_MASK        PORTD
-
 #define _BUTTON_A_PIN           PIN6
 #define _BUTTON_B_PIN           PIN5
 #define _BUTTON_C_PIN           PIN7
@@ -49,6 +44,7 @@
 #define BUTTON_DOWN_BIT         (1 << _BUTTON_DOWN_PIN)   
 #define BUTTON_LEFT_BIT         (1 << _BUTTON_LEFT_PIN)   
 #define BUTTON_RIGHT_BIT        (1 << _BUTTON_RIGHT_PIN)   
+
 #define BUTTON_A_PRESSED        (!BUTTON_PIN_MASK & BUTTON_A_BIT)
 #define BUTTON_B_PRESSED        (!BUTTON_PIN_MASK & BUTTON_B_BIT)
 #define BUTTON_C_PRESSED        (!BUTTON_PIN_MASK & BUTTON_C_BIT)
@@ -57,13 +53,24 @@
 #define BUTTON_LEFT_PRESSED     (!BUTTON_PIN_MASK & BUTTON_LEFT_BIT)
 #define BUTTON_RIGHT_PRESSED    (!BUTTON_PIN_MASK & BUTTON_RIGHT_BIT)
 
-#define TICK_FREQ 5
+#define CLEAR_EVENTS()  event_mask = 0
+#define SET_EVENT(event) event_mask |= (1 << event)
+#define IS_EVENT(event) (event_mask & (1 << event))
+
+#define TICK_FREQ 24
 #define FALL_RATE_MS 500
 
 // #define TEST_MODE
 
 enum event{
-    EVENT_WAKE_UP
+    EVENT_WAKE_UP,
+    EVENT_A_PRESSED,
+    EVENT_B_PRESSED,
+    EVENT_C_PRESSED,
+    EVENT_UP_PRESSED,
+    EVENT_DOWN_PRESSED,
+    EVENT_LEFT_PRESSED,
+    EVENT_RIGHT_PRESSED
 };
 
 enum mcu_state{
@@ -272,7 +279,7 @@ static inline void init_random_piece(struct game_piece *piece){
     piece->type = (enum block_type)((rand() % L_BLOCK) + 1);
     piece->orientation = 0;
     piece->x = 4;
-    piece->y = BOARD_TOP - 1;
+    piece->y = - 1;
 }
 
 // Set current piece to next piece. Generate and render random next piece.
@@ -392,7 +399,7 @@ static void update_and_render_piece_position(enum adposition direction){
             break;
         case LEFT:
             b2 = BLOCK_TYPE_AND_ORIENTATION_TO_UINT16(current_piece.type, current_piece.orientation);
-            b2 = ((b2 & 0xF000) > 1) | ((b2 & 0x0F00) > 1) | ((b2 & 0x00F0) > 1) | ((b2 & 0x000F) > 1); // Shift Right
+            b2 = ((b2 & 0xF000) >> 1) | ((b2 & 0x0F00) >> 1) | ((b2 & 0x00F0) >> 1) | ((b2 & 0x000F) >> 1); // Shift Right
             clear_game_piece_absolute(
                 GRID_TO_ABS_X(current_piece.x - 1), GRID_TO_ABS_Y(current_piece.y), // Virtual Shift Left
                 b2 & ~b1, // Blocks to clear
@@ -407,7 +414,7 @@ static void update_and_render_piece_position(enum adposition direction){
             break;
         case RIGHT:
             b2 = BLOCK_TYPE_AND_ORIENTATION_TO_UINT16(current_piece.type, current_piece.orientation);
-            b2 = ((b2 & 0xF000) > 1) | ((b2 & 0x0F00) > 1) | ((b2 & 0x00F0) > 1) | ((b2 & 0x000F) > 1); // Shift Right (Desired Position)
+            b2 = ((b2 & 0xF000) >> 1) | ((b2 & 0x0F00) >> 1) | ((b2 & 0x00F0) >> 1) | ((b2 & 0x000F) >> 1); // Shift Right (Desired Position)
             clear_game_piece_absolute(
                 GRID_TO_ABS_X(current_piece.x), GRID_TO_ABS_Y(current_piece.y),
                 b1 & ~b2, // blocks to clear
@@ -515,7 +522,7 @@ static void handle_running_state(void){
         else if (BUTTON_DOWN_PRESSED && piece_can_move(DOWN)){
             update_and_render_piece_position(DOWN);
         }
-        else if ((BUTTON_DOWN_PRESSED | BUTTON_A_PRESSED) && piece_can_move(AROUND)){
+        else if ((BUTTON_UP_PRESSED | BUTTON_A_PRESSED) && piece_can_move(AROUND)){
             update_and_render_piece_position(AROUND);
         }
         else if (BUTTON_B_PRESSED){
@@ -638,8 +645,17 @@ int main(void){
                 // printf("Something went wrong.\n");
         }
         CLEAR_EVENTS();
-        _delay_ms(250);
     }
+}
+
+ISR(PCINT2_vect){
+    if (BUTTON_A_PRESSED)       { SET_EVENT(EVENT_A_PRESSED); }
+    if (BUTTON_B_PRESSED)       { SET_EVENT(EVENT_B_PRESSED); }
+    if (BUTTON_C_PRESSED)       { SET_EVENT(EVENT_C_PRESSED); }
+    if (BUTTON_UP_PRESSED)      { SET_EVENT(EVENT_UP_PRESSED); }
+    if (BUTTON_DOWN_PRESSED)    { SET_EVENT(EVENT_DOWN_PRESSED); }
+    if (BUTTON_LEFT_PRESSED)    { SET_EVENT(EVENT_LEFT_PRESSED); }
+    if (BUTTON_RIGHT_PRESSED)   { SET_EVENT(EVENT_RIGHT_PRESSED); }
 }
 
 ISR(TIMER1_COMPA_vect){
