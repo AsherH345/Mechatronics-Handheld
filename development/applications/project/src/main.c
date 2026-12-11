@@ -45,13 +45,16 @@
 #define BUTTON_LEFT_BIT         (1 << _BUTTON_LEFT_PIN)   
 #define BUTTON_RIGHT_BIT        (1 << _BUTTON_RIGHT_PIN)   
 
-#define BUTTON_A_PRESSED        (!BUTTON_PIN_MASK & BUTTON_A_BIT)
-#define BUTTON_B_PRESSED        (!BUTTON_PIN_MASK & BUTTON_B_BIT)
-#define BUTTON_C_PRESSED        (!BUTTON_PIN_MASK & BUTTON_C_BIT)
-#define BUTTON_UP_PRESSED       (!BUTTON_PIN_MASK & BUTTON_UP_BIT)
-#define BUTTON_DOWN_PRESSED     (!BUTTON_PIN_MASK & BUTTON_DOWN_BIT)
-#define BUTTON_LEFT_PRESSED     (!BUTTON_PIN_MASK & BUTTON_LEFT_BIT)
-#define BUTTON_RIGHT_PRESSED    (!BUTTON_PIN_MASK & BUTTON_RIGHT_BIT)
+#define BUTTON_A_PRESSED      (!(BUTTON_PIN_MASK & BUTTON_A_BIT))
+#define BUTTON_B_PRESSED      (!(BUTTON_PIN_MASK & BUTTON_B_BIT))
+#define BUTTON_C_PRESSED      (!(BUTTON_PIN_MASK & BUTTON_C_BIT))
+#define BUTTON_UP_PRESSED     (!(BUTTON_PIN_MASK & BUTTON_UP_BIT))
+#define BUTTON_DOWN_PRESSED   (!(BUTTON_PIN_MASK & BUTTON_DOWN_BIT))
+#define BUTTON_LEFT_PRESSED   (!(BUTTON_PIN_MASK & BUTTON_LEFT_BIT))
+#define BUTTON_RIGHT_PRESSED  (!(BUTTON_PIN_MASK & BUTTON_RIGHT_BIT))
+
+#define ALL_BUTTONS (BUTTON_A_BIT | BUTTON_B_BIT | BUTTON_C_BIT | BUTTON_UP_BIT | \
+BUTTON_DOWN_BIT | BUTTON_LEFT_BIT | BUTTON_RIGHT_BIT)
 
 #define CLEAR_EVENTS()  event_mask = 0
 #define SET_EVENT(event) event_mask |= (1 << event)
@@ -509,7 +512,7 @@ static void handle_running_state(void){
         }
         current_ticks = 0;
     }
-    else if (!BUTTON_PIN_MASK){
+    else if ((BUTTON_PIN_MASK & ALL_BUTTONS) != ALL_BUTTONS){
         if (BUTTON_C_PRESSED){
             set_game_state(STATE_PAUSED);
         }
@@ -522,7 +525,7 @@ static void handle_running_state(void){
         else if (BUTTON_DOWN_PRESSED && piece_can_move(DOWN)){
             update_and_render_piece_position(DOWN);
         }
-        else if ((BUTTON_UP_PRESSED | BUTTON_A_PRESSED) && piece_can_move(AROUND)){
+        else if ((BUTTON_UP_PRESSED || BUTTON_A_PRESSED) && piece_can_move(AROUND)){
             update_and_render_piece_position(AROUND);
         }
         else if (BUTTON_B_PRESSED){
@@ -615,8 +618,21 @@ static void start_ticks(void){
     TCCR1B = (1 << CS11) | (1 << CS10) | (1 << WGM12);  // CLK_DIV=64, MODE=CTC
 }
 
+static uint8_t previous_buttons = ALL_BUTTONS;
+static void init_buttons(void)
+{
+    DDRD &= ~ALL_BUTTONS;      // Configure pins as inputs
+    PORTD |= ALL_BUTTONS;      // Enable internal pull-up resistors
+
+    previous_buttons = BUTTON_PIN_MASK & ALL_BUTTONS;
+
+    PCMSK2 |= ALL_BUTTONS;     // Select pin change interrupt pins
+    PCIFR = (1 << PCIF2);      // Clear pending interrupt flag
+    PCICR |= (1 << PCIE2);     // Enable Port D pin change interrupts
+}
+
 int main(void){
-    BUTTON_PORT_MASK |= BUTTON_A_BIT | BUTTON_B_BIT | BUTTON_C_BIT | BUTTON_UP_BIT | BUTTON_DOWN_BIT | BUTTON_LEFT_BIT | BUTTON_RIGHT_BIT;
+    init_buttons();
     sei();
     init_lcd();
     // ssd1306_setRgbColor8(RGB8_RED);
@@ -649,13 +665,17 @@ int main(void){
 }
 
 ISR(PCINT2_vect){
-    if (BUTTON_A_PRESSED)       { SET_EVENT(EVENT_A_PRESSED); }
-    if (BUTTON_B_PRESSED)       { SET_EVENT(EVENT_B_PRESSED); }
-    if (BUTTON_C_PRESSED)       { SET_EVENT(EVENT_C_PRESSED); }
-    if (BUTTON_UP_PRESSED)      { SET_EVENT(EVENT_UP_PRESSED); }
-    if (BUTTON_DOWN_PRESSED)    { SET_EVENT(EVENT_DOWN_PRESSED); }
-    if (BUTTON_LEFT_PRESSED)    { SET_EVENT(EVENT_LEFT_PRESSED); }
-    if (BUTTON_RIGHT_PRESSED)   { SET_EVENT(EVENT_RIGHT_PRESSED); }
+    uint8_t current_buttons = BUTTON_PIN_MASK & ALL_BUTTONS;
+    uint8_t pressed = previous_buttons & ~current_buttons;
+    previous_buttons = current_buttons;
+
+    if (pressed & BUTTON_A_BIT)     { SET_EVENT(EVENT_A_PRESSED); }
+    if (pressed & BUTTON_B_BIT)     { SET_EVENT(EVENT_B_PRESSED); }
+    if (pressed & BUTTON_C_BIT)     { SET_EVENT(EVENT_C_PRESSED); }
+    if (pressed & BUTTON_UP_BIT)    { SET_EVENT(EVENT_UP_PRESSED); }
+    if (pressed & BUTTON_DOWN_BIT)  { SET_EVENT(EVENT_DOWN_PRESSED); }
+    if (pressed & BUTTON_LEFT_BIT)  { SET_EVENT(EVENT_LEFT_PRESSED); }
+    if (pressed & BUTTON_RIGHT_BIT) { SET_EVENT(EVENT_RIGHT_PRESSED); }
 }
 
 ISR(TIMER1_COMPA_vect){
